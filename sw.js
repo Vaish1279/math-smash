@@ -1,4 +1,5 @@
-const CACHE_NAME = "hammath-pwa-v8-no-solution-popup";
+```js
+const CACHE_NAME = "hammath-pwa-v9-no-solution";
 
 const APP_FILES = [
   "./",
@@ -6,8 +7,9 @@ const APP_FILES = [
   "./style.css",
   "./game.js",
   "./manifest.json",
-  "./icon-192.png",
-  "./icon-512.png"
+  "./icons/icon.svg",
+  "./icons/icon-192.png",
+  "./icons/icon-512.png"
 ];
 
 self.addEventListener("install", event => {
@@ -37,22 +39,38 @@ self.addEventListener("fetch", event => {
 
   if (url.origin !== self.location.origin) return;
 
+  // Always fetch the latest game.js from the server.
+  if (url.pathname.endsWith("/game.js")) {
+    event.respondWith(
+      fetch(event.request, { cache: "no-store" })
+        .then(response => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then(cache => {
+              cache.put(event.request, copy);
+            });
+          }
+          return response;
+        })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
   event.respondWith(
     caches.match(event.request).then(cached => {
       if (cached) return cached;
 
-      return fetch(event.request)
-        .then(response => {
-          if (response && response.ok) {
-            const copy = response.clone();
-
-            caches.open(CACHE_NAME)
-              .then(cache => cache.put(event.request, copy));
-          }
-
-          return response;
-        })
-        .catch(() => caches.match("./index.html"));
+      return fetch(event.request).then(response => {
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then(cache => {
+            cache.put(event.request, copy);
+          });
+        }
+        return response;
+      }).catch(() => caches.match("./index.html"));
     })
   );
 });
+```
